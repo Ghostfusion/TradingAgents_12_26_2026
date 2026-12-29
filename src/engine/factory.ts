@@ -8,7 +8,7 @@
 import { BUILT_IN, builtinCatalog, type Catalog, matchTools, withSkills } from "../agents/catalog.js";
 import type { AgentSpec } from "../agents/index.js";
 import { mainPrompt } from "../agents/prompts.js";
-
+import type { DataSourceSettings } from "../config/data-sources.js";
 import {
   APP_NAME,
   type Clock,
@@ -20,6 +20,24 @@ import {
 import { DEFAULT_LIMITS, type Limits, MODEL, SYNC } from "../contracts/limits.js";
 import type { Capability, DailyBars, PriceHistory } from "../data/capabilities.js";
 import { DataError } from "../data/errors.js";
+import { adanosProvider } from "../data/extra/adanos.js";
+import { alphaVantageProvider } from "../data/extra/alphavantage.js";
+import { benzingaProvider } from "../data/extra/benzinga.js";
+import { cboeProvider } from "../data/extra/cboe.js";
+import { eodhdProvider } from "../data/extra/eodhd.js";
+import { finnhubProvider } from "../data/extra/finnhub.js";
+import { fmpProvider } from "../data/extra/fmp.js";
+import { fredProvider } from "../data/extra/fred.js";
+import { gdeltProvider } from "../data/extra/gdelt.js";
+import { massiveProvider } from "../data/extra/massive.js";
+import { moomooProvider } from "../data/extra/moomoo.js";
+import { newsApiProvider } from "../data/extra/newsapi.js";
+import { pdufaProvider } from "../data/extra/pdufa.js";
+import { stockDataProvider } from "../data/extra/stockdata.js";
+import { stockTwitsProvider } from "../data/extra/stocktwits.js";
+import { tiingoProvider } from "../data/extra/tiingo.js";
+import { twelveDataProvider } from "../data/extra/twelvedata.js";
+import { wikipediaProvider } from "../data/extra/wikipedia.js";
 import { PolymarketClient } from "../data/polymarket/client.js";
 import { polymarketProvider } from "../data/polymarket/provider.js";
 import { CAPABILITY_LABELS, type KeyFix, type Providers, route } from "../data/router.js";
@@ -44,6 +62,7 @@ type EngineSettings = {
   /** What a question and its agents may use; the defaults (step guards only) unless given. */
   limits?: Limits;
   tauricKey?: string;
+  dataSources?: DataSourceSettings;
   version: string;
   /** The clock turns are dated by (tests fix it). */
   today?: Date;
@@ -258,12 +277,65 @@ export function createEngine(settings: EngineSettings): Engine {
   });
 }
 
-/** The providers a setup has: Tauric with a key; Yahoo and Polymarket need none. */
+/** The providers a setup has: optional keyed adapters first, Tauric as fallback, Yahoo last. */
 export function dataProviders(
-  settings: Pick<EngineSettings, "tauricKey" | "fetch">,
+  settings: Pick<EngineSettings, "tauricKey" | "fetch" | "dataSources">,
   clock: Clock = () => new Date(),
 ): Providers {
+  const extra = settings.dataSources ?? {};
+  const timeout = extra.publicSourceTimeoutMs;
+  const shared = { ...(timeout !== undefined ? { timeoutMs: timeout } : {}) };
   return {
+    ...(extra.eodhdKey ? { eodhd: eodhdProvider({ apiKey: extra.eodhdKey, ...shared }) } : {}),
+    ...(extra.moomooHost || extra.moomooPort
+      ? {
+          moomoo: moomooProvider({
+            ...(extra.moomooHost ? { host: extra.moomooHost } : {}),
+            ...(extra.moomooPort ? { port: extra.moomooPort } : {}),
+            ...(extra.moomooAutostart ? { autostart: true } : {}),
+            ...(extra.moomooAccount ? { account: extra.moomooAccount } : {}),
+            ...(extra.moomooOpenDPath ? { openDPath: extra.moomooOpenDPath } : {}),
+          }),
+        }
+      : {}),
+    ...(extra.finnhubKey ? { finnhub: finnhubProvider({ apiKey: extra.finnhubKey, ...shared }) } : {}),
+    ...(extra.alphaVantageKey
+      ? { alphavantage: alphaVantageProvider({ apiKey: extra.alphaVantageKey, ...shared }) }
+      : {}),
+    ...(extra.tiingoKey ? { tiingo: tiingoProvider({ apiKey: extra.tiingoKey, ...shared }) } : {}),
+    ...(extra.fmpKey ? { fmp: fmpProvider({ apiKey: extra.fmpKey, ...shared }) } : {}),
+    ...(extra.fredKey ? { fred: fredProvider({ apiKey: extra.fredKey, ...shared }) } : {}),
+    ...(extra.massiveKey ? { massive: massiveProvider({ apiKey: extra.massiveKey, ...shared }) } : {}),
+    ...(extra.twelveDataKey
+      ? { twelvedata: twelveDataProvider({ apiKey: extra.twelveDataKey, ...shared }) }
+      : {}),
+    ...(extra.stockDataKey
+      ? { stockdata: stockDataProvider({ apiKey: extra.stockDataKey, ...shared }) }
+      : {}),
+    ...(extra.newsApiKey ? { newsapi: newsApiProvider({ apiKey: extra.newsApiKey, ...shared }) } : {}),
+    ...(extra.benzingaKey ? { benzinga: benzingaProvider({ apiKey: extra.benzingaKey, ...shared }) } : {}),
+    ...(extra.adanosKey ? { adanos: adanosProvider({ apiKey: extra.adanosKey, ...shared }) } : {}),
+    cboe: cboeProvider({
+      ...(extra.cboeBaseUrl ? { baseUrl: extra.cboeBaseUrl } : {}),
+      ...shared,
+    }),
+    stocktwits: stockTwitsProvider({
+      ...(extra.stocktwitsBaseUrl ? { baseUrl: extra.stocktwitsBaseUrl } : {}),
+      ...(extra.stocktwitsToken ? { accessToken: extra.stocktwitsToken } : {}),
+      ...shared,
+    }),
+    pdufa: pdufaProvider({
+      ...(extra.pdufaBaseUrl ? { baseUrl: extra.pdufaBaseUrl } : {}),
+      ...shared,
+    }),
+    gdelt: gdeltProvider({
+      ...(extra.gdeltBaseUrl ? { baseUrl: extra.gdeltBaseUrl } : {}),
+      ...shared,
+    }),
+    wikipedia: wikipediaProvider({
+      ...(extra.wikipediaApiUrl ? { apiUrl: extra.wikipediaApiUrl } : {}),
+      ...shared,
+    }),
     ...(settings.tauricKey
       ? {
           tauric: tauricProvider(

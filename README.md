@@ -122,6 +122,7 @@ You can add your own agents and skills as Markdown files ([docs/usage.md](docs/u
 - [Install](docs/install.md): the installer, npm, release files and updates.
 - [Usage](docs/usage.md): the terminal, one-off questions, sessions, agents and skills, sources, sync and limits.
 - [Models](docs/models.md): providers, keys, reasoning and OpenAI-compatible servers.
+- [Data providers](docs/data-providers.md): optional market-data and news services, routing order and `.env` setup.
 - [Configuration](docs/configuration.md): files and environment variables.
 
 To report an issue or open a pull request, see [CONTRIBUTING.md](CONTRIBUTING.md); to report a security problem, [SECURITY.md](SECURITY.md).

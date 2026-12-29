@@ -7,6 +7,7 @@
  */
 import {
   limitFlags,
+  loadDotEnv,
   loadSettings,
   type Paths,
   resolveLimits,
@@ -263,6 +264,7 @@ async function main(argv: string[]): Promise<number> {
         model,
         limits: chosen.limits,
         ...(chosen.tauricKey ? { tauricKey: chosen.tauricKey } : {}),
+        dataSources: chosen.dataSources,
         version: VERSION,
         contextWindow: context.window,
         modelLimits: {
@@ -477,6 +479,7 @@ async function openSession(
   return Session.start(dir, build, report, sync);
 }
 
+loadDotEnv();
 // A failure no command answers itself (a file that cannot be written, say) is said in one line.
 process.exitCode = await main(process.argv.slice(2)).catch((error: unknown) => {
   const reason = errorText(error).replace(/\s+/g, " ").trim();

@@ -44,3 +44,5 @@ A complete `config.json`:
 | `TRADINGAGENTS_NO_UPDATE_CHECK`                                                                   | any non-empty value turns off the check for a newer release                        |
 
 Settings come from the command line first, then the environment, then `config.json`.
+
+Optional market-data and news credentials may also be placed in a `.env` file in the working directory. The CLI loads those provider variables without overriding variables already set in the process environment; `TRADINGAGENTS_*` settings are not loaded from `.env`. See [data providers](data-providers.md).

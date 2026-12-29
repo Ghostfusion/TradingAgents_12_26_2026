@@ -28,6 +28,7 @@ import {
 import { KEYS, type Limits } from "../contracts/limits.js";
 import { UnsafeFileError, writePrivate } from "../store/index.js";
 import { type CredentialName, credentialKey, readCredentials, writeCredentials } from "./credentials.js";
+import { type DataSourceSettings, dataSourceSecrets, loadDataSources } from "./data-sources.js";
 import { ENV, KEY_VARS } from "./env.js";
 import { isRecord, parseJson, pick } from "./json.js";
 import { resolveLimits } from "./limits.js";
@@ -87,6 +88,8 @@ export type Settings = {
    */
   namedBy?: string;
   tauricKey?: string;
+  /** Credentials and endpoints for the optional market-data providers. */
+  dataSources: DataSourceSettings;
   /** Whether sessions are copied to Tauric. Off unless set on; an unreadable value is off. */
   sync: boolean;
   /** Whether sync was set at all (on or off); until it is, an interactive run asks. */
@@ -179,7 +182,12 @@ export async function loadSettings(
   // environment names, as the server names it); else a model the environment names as "provider/id";
   // else the file's.
   const envBaseURL = fromEnv(ENV.baseURL);
-  const envModel = fromEnv(ENV.model);
+  const providerModel = (() => {
+    const provider = fromEnv("LLM_PROVIDER");
+    const name = fromEnv("OPENROUTER_MODEL_NAME");
+    return provider && name ? `${provider}/${name}` : undefined;
+  })();
+  const envModel = fromEnv(ENV.model) ?? providerModel;
   const server = file.providers?.["openai-compatible"] ?? {};
   let choice: RouteName | undefined;
   if (flags.model !== undefined) {
@@ -272,12 +280,14 @@ export async function loadSettings(
   }
   const sync = syncSetting === "on";
   const syncAsked = syncFromEnv || file.sync === "on" || file.sync === "off";
+  const dataSources = loadDataSources(env);
   // Every key found, also those another one shadows.
   const keys = [
     ...new Set(
       [
         env[ENV.modelKey],
         ...Object.values(KEY_VARS).flatMap((names) => names.map((name) => env[name])),
+        ...dataSourceSecrets(dataSources),
         ...Object.values(credentials),
       ]
         .map((value) => value?.trim())
@@ -306,6 +316,7 @@ export async function loadSettings(
           ? { namedBy: CONFIG_FILE }
           : {}),
     ...(tauricKey ? { tauricKey } : {}),
+    dataSources,
     sync,
     syncAsked,
     autoUpdate: file.autoUpdate === "on",

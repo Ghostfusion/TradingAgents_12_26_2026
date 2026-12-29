@@ -9,6 +9,8 @@
 // Files replaced whole, for what the command line writes (exports, its own state).
 export { Lock, writeAtomic } from "../store/index.js";
 export { CREDENTIAL_NAMES, type CredentialName } from "./credentials.js";
+export { type DataSourceSettings, dataSourceSecrets, loadDataSources } from "./data-sources.js";
+export { loadDotEnv } from "./dotenv.js";
 export { ENV, envName, KEY_VARS } from "./env.js";
 export {
   addToHistory,
