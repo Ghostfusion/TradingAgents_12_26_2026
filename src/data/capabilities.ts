@@ -344,7 +344,7 @@ export const NEWS_EVENT_TYPES = [
 export const NEWS_SENTIMENTS = ["bearish", "bullish", "mixed", "neutral"] as const;
 export const NEWS_IMPACTS = ["high", "medium", "low"] as const;
 /** One article read whole: its points, the events and figures it reports, and who it quotes. */
-type ArticleDetail = Article & {
+export type ArticleDetail = Article & {
   /** When the source made the article available. */
   available_at: string | null;
   word_count?: number | null;

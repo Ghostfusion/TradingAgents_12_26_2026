@@ -6,6 +6,7 @@
  * not called unless the key has access; its failure falls through to the other providers.
  */
 import type {
+  ArticleDetail,
   Capability,
   DailyBars,
   DataProvider,
@@ -114,11 +115,24 @@ function quoteOf(raw: EodhdQuote, instrument: string): Quote {
   };
 }
 
+function hashId(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function articleId(item: EodhdNews, index: number): string {
+  return `eodhd:${hashId(item.link ?? `${item.date ?? "unknown"}:${item.title ?? index}`)}`;
+}
+
 function newsOf(item: EodhdNews, index: number): Article {
   const polarity = num(item.sentiment?.polarity);
   const sentiment =
     polarity === null ? null : polarity > 0.2 ? "bullish" : polarity < -0.2 ? "bearish" : "neutral";
-  const id = item.link ?? `${item.date ?? "unknown"}:${item.title ?? index}`;
+  const id = articleId(item, index);
   return {
     id,
     title: text(item.title),
@@ -142,6 +156,7 @@ export function eodhdProvider(options: EodhdOptions): DataProvider {
       source,
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     });
+  const articlesById = new Map<string, EodhdNews>();
 
   let symbols: Promise<EodhdInstrument[]> | undefined;
   const loadSymbols = () => {
@@ -246,9 +261,33 @@ export function eodhdProvider(options: EodhdOptions): DataProvider {
       offset: query.cursor ? Number(query.cursor) : undefined,
     });
     const page = rows.slice(0, query.limit);
+    for (const [index, item] of page.entries()) {
+      articlesById.set(articleId(item, index), item);
+    }
     return {
       articles: page.map(newsOf),
       next_cursor: rows.length >= query.limit ? String((Number(query.cursor ?? 0) || 0) + query.limit) : null,
+    };
+  };
+
+  const article = async (id: string): Promise<ArticleDetail> => {
+    const item = articlesById.get(id);
+    if (!item) {
+      throw new DataError("no_data", `${SOURCE} has no article with id ${id}; list news first.`, {
+        source,
+      });
+    }
+    const base = newsOf(item, 0);
+    const content = text(item.content) ?? "";
+    return {
+      ...base,
+      available_at: text(item.date),
+      word_count: content ? content.split(/\s+/).filter(Boolean).length : null,
+      topics: [],
+      instruments: item.symbols ?? [],
+      events: [],
+      figures: [],
+      quotations: [],
     };
   };
 
@@ -299,7 +338,7 @@ export function eodhdProvider(options: EodhdOptions): DataProvider {
         },
       },
       priceHistory: { daily },
-      news: { articles },
+      news: { articles, article },
       corporateActions: { list: corporateActions },
       instruments: { search },
     },
