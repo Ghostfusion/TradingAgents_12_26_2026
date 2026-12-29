@@ -67,7 +67,7 @@ export const DATA_TOOLS: readonly DataToolEntry[] = [
   {
     name: "screen",
     capability: "crossSections",
-    make: (data, clock) => screenTool(data.crossSections, clock),
+    make: (data) => screenTool(data.crossSections),
   },
   {
     name: "prediction_markets",

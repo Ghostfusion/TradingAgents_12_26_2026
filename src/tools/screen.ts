@@ -3,7 +3,6 @@
 /** A sector's companies ranked by one statement line, or by its change from the year before. */
 import { z } from "zod";
 import { type Screen, screenOf } from "../compute/screen.js";
-import { type Clock, systemClock } from "../contracts/index.js";
 import { CALLS } from "../contracts/limits.js";
 import { type CrossSections, SECTORS } from "../data/capabilities.js";
 import { referenceTo } from "./references.js";
@@ -23,7 +22,7 @@ const OUT = z.object({
   screen: z.custom<Screen>(),
 });
 
-export function screenTool(sections: CrossSections, clock: Clock = systemClock) {
+export function screenTool(sections: CrossSections) {
   return defineTool({
     name: "screen",
     description:
@@ -53,13 +52,16 @@ export function screenTool(sections: CrossSections, clock: Clock = systemClock) 
     label: ({ sector, line, fiscal_year, rank_by }) =>
       `${sector.replaceAll("_", " ")} ${line} ${fiscal_year}${rank_by === "change" ? " change" : ""}`,
     async run({ sector, line, fiscal_year, rank_by, order, top }, { signal }) {
-      // Both years are read as of one cutoff, set here, so a filing accepted between the reads is on neither or both.
-      const query = { sector, line, maxPages: CALLS.screenPages, knownAt: clock().toISOString() };
+      const query = { sector, line, maxPages: CALLS.screenPages };
       const current = await sections.financials({ ...query, fiscalYear: fiscal_year }, { signal });
-      // The year before is read as of the same instant, so both years are what was known then.
+      // The year before is read as of the first read's cutoff, so both years are what was known then.
+      const cutoff = current.data.known_at;
       const prior =
         rank_by === "change"
-          ? await sections.financials({ ...query, fiscalYear: fiscal_year - 1 }, { signal })
+          ? await sections.financials(
+              { ...query, ...(cutoff ? { knownAt: cutoff } : {}), fiscalYear: fiscal_year - 1 },
+              { signal },
+            )
           : undefined;
       const screen = screenOf({
         current: current.data.rows,
